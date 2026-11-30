@@ -102,7 +102,7 @@ Policy cards are short summaries for learning, each with a link to the official 
 | Product | Use |
 |---|---|
 | **Firebase AI Logic** | `getGenerativeModel` with `HybridParams` and all four `InferenceMode`s; streaming (`generateContentStream`); `inferenceSource` on every response drives the ⚡/☁️ badge; on-device `initialPrompts`, `expectedInputs/Outputs`, `responseConstraint`; cloud `systemInstruction`, `responseJsonSchema`, `googleSearch` grounding with the Search entry point and sources; `initializeDeviceModel()` for a one-click Nano download |
-| **App Check** | reCAPTCHA v3 provider (required by AI Logic); debug token on localhost |
+| **App Check** | Fraud Defense (reCAPTCHA Enterprise) provider, required by AI Logic; debug token on localhost |
 | **Remote Config** | `cloud_model` (swap Gemini models without redeploying), `force_on_device` (pin every client to the device, for example in a school with weak bandwidth), `announcement` banner |
 
 No other AI provider is used.
@@ -113,7 +113,7 @@ No other AI provider is used.
 
 1. Create a Firebase project → **AI Logic** → *Get started* → **Gemini Developer API**.
 2. Add a **Web app** and paste its config into [`js/config.js`](js/config.js).
-3. **App Check** → register the web app with **reCAPTCHA v3** → paste the site key into `js/config.js`. For localhost, copy the debug token printed in the console into *App Check → Manage debug tokens*.
+3. **App Check** → register the web app with **Fraud Defense (reCAPTCHA Enterprise)** → paste the site key into `js/config.js`. For localhost, copy the debug token printed in the console into *App Check → Manage debug tokens*.
 4. (Optional) **Remote Config** → `cloud_model` (string), `force_on_device` (boolean), `announcement` (string) → Publish.
 5. Serve the folder over HTTP and open it in **Chrome desktop 139+**:
 

@@ -41,7 +41,7 @@ A live **"🔒 Sent to cloud: N bytes"** counter shows exactly how much text has
 - **Firebase AI Logic** web SDK (v13.4) with `HybridParams`: four inference modes, streaming, and `inferenceSource` on every response to drive the UI badges.
 - On-device: Chrome Prompt API through AI Logic, with `initialPrompts` for the tutor persona, `expectedInputs/Outputs` language detection, `responseConstraint` (JSON schema) for quizzes, and `initializeDeviceModel()` for a one-click Nano download with progress.
 - Cloud: Gemini with `systemInstruction`, `responseJsonSchema`, and the `googleSearch` tool with the Search entry point rendered as required.
-- **App Check** (reCAPTCHA v3), required for AI Logic.
+- **App Check** (Fraud Defense / reCAPTCHA Enterprise), required for AI Logic.
 - **Remote Config:** switch the cloud model, force on-device mode for low-bandwidth deployments, and broadcast announcements without redeploying.
 - A service worker caches the app shell and SDK, so Bnan opens with no internet.
 - Plain ES modules, no build step, hosted on GitHub Pages.
@@ -69,7 +69,7 @@ Small on-device models are excellent at explaining stable concepts, and that cov
 1. Open the live demo in **Chrome desktop 139+**: https://afnanaljohani.github.io/bnan/
 2. If the header says *Nano not available*, enable `chrome://flags/#prompt-api-for-gemini-nano` and `#optimization-guide-on-device-model`, restart Chrome, then click **⬇ Download Nano**. Without Nano the app still works through cloud fallback.
 3. Try: "Explain neural networks like I'm 12" (⚡ on-device badge) → "What are the latest AI model releases this month?" (☁️ cloud + sources) → turn on **Data saver** or go offline and ask again (stays on-device) → take a quiz → **My Progress → Get my private study plan** (on-device only).
-4. App Check uses reCAPTCHA v3; no login needed.
+4. App Check uses Fraud Defense (reCAPTCHA Enterprise); no login needed.
 
 ---
 
