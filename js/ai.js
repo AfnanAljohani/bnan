@@ -189,17 +189,34 @@ export function route(kind, text, { saver: dataSaver = false, deep = false, lang
 }
 
 /** Stream a response. Calls onChunk(text) and resolves to { text, source, grounding, ms }. */
+// If the cloud model is busy (high demand / 429 / 5xx), switch to the next no-cost Gemini model and retry.
+const BUSY_RE = /high demand|overloaded|unavailable|resource.?exhausted|\b(429|500|503)\b/i;
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"];
+async function withCloudFallback(fn) {
+  const tried = new Set([state.cloudModel]);
+  for (;;) {
+    try { return await fn(); }
+    catch (e) {
+      const next = FALLBACK_MODELS.find(m => !tried.has(m));
+      if (!next || !BUSY_RE.test(String(e?.message || e))) throw e;
+      console.warn(`[Bnan] ${state.cloudModel} is busy, falling back to ${next}`);
+      tried.add(next); state.cloudModel = next; buildModels();
+    }
+  }
+}
+
 export async function ask(routeInfo, prompt, onChunk) {
   if (!state.ready) throw new Error("NOT_CONFIGURED");
-  const model = state.models[routeInfo.model];
   const t0 = performance.now();
-  const result = await model.generateContentStream(prompt);
-  let text = "";
-  for await (const chunk of result.stream) {
-    const t = chunk.text?.() ?? "";
-    text += t; onChunk?.(text);
-  }
-  const resp = await result.response;
+  const { text, resp } = await withCloudFallback(async () => {
+    const result = await state.models[routeInfo.model].generateContentStream(prompt);
+    let text = "";
+    for await (const chunk of result.stream) {
+      const t = chunk.text?.() ?? "";
+      text += t; onChunk?.(text);
+    }
+    return { text, resp: await result.response };
+  });
   const source = resp.inferenceSource || (routeInfo.engine === "device" ? InferenceSource.ON_DEVICE : InferenceSource.IN_CLOUD);
   if (source === InferenceSource.IN_CLOUD) state.bytesToCloud += new Blob([prompt]).size;
   const grounding = resp.candidates?.[0]?.groundingMetadata;
@@ -209,9 +226,8 @@ export async function ask(routeInfo, prompt, onChunk) {
 /** Non-streaming JSON generation for quizzes. */
 export async function askJSON(routeInfo, prompt) {
   if (!state.ready) throw new Error("NOT_CONFIGURED");
-  const model = state.models[routeInfo.model];
   const t0 = performance.now();
-  const result = await model.generateContent(prompt);
+  const result = await withCloudFallback(() => state.models[routeInfo.model].generateContent(prompt));
   const resp = result.response;
   const raw = resp.text();
   const source = resp.inferenceSource || (routeInfo.engine === "device" ? InferenceSource.ON_DEVICE : InferenceSource.IN_CLOUD);
