@@ -35,6 +35,7 @@ const T = {
     reset: "Reset my data", emptyWeak: "No weak spots yet — take a quiz!",
     notConfigured: "Firebase isn't configured yet — edit js/config.js (see README). Offline key points still work.",
     offlineFallback: "No AI engine is reachable right now. Here are the key points for this topic (works fully offline):",
+    noEngine: "No AI engine is reachable right now, so I won't guess. These are the closest official sources in my policy files (works offline):", official: "official source", verify: "Summaries for learning; always check the official text.",
     sources: "Sources", why: "Why this engine",
     welcome: "Hi, I'm **Bnan** 👋 — your personal AI tutor.\n\nAsk me anything about Artificial Intelligence. I explain simple concepts **on your device** (private, free, works offline) and only use the **cloud** when you need the latest news or a deep dive.",
     s1: "Explain neural networks like I'm 12", s2: "What's the difference between AI, ML and deep learning?", s3: "What are the latest AI model releases this month?", s4: "How does RAG reduce hallucinations?",
@@ -68,6 +69,7 @@ const T = {
     reset: "مسح بياناتي", emptyWeak: "لا توجد نقاط ضعف بعد — جرّب اختبارًا!",
     notConfigured: "لم يتم إعداد Firebase بعد — عدّل js/config.js (راجع README). النقاط الأساسية تعمل بدون إنترنت.",
     offlineFallback: "لا يوجد محرك ذكاء متاح الآن. هذه النقاط الأساسية للموضوع (تعمل بدون إنترنت):",
+    noEngine: "لا يوجد محرك ذكاء متاح الآن، ولن أخمّن. هذه أقرب المصادر الرسمية في ملفات السياسات (تعمل بدون إنترنت):", official: "المصدر الرسمي", verify: "ملخصات للتعلّم؛ راجع النص الرسمي دائمًا.",
     sources: "المصادر", why: "سبب اختيار المحرك",
     welcome: "أهلًا، أنا **بنان** 👋 — معلّمك الشخصي في الذكاء الاصطناعي.\n\nاسألني أي شيء عن الذكاء الاصطناعي. أشرح المفاهيم **على جهازك** (بخصوصية، مجانًا، وبدون إنترنت)، وأستخدم **السحابة** فقط إذا احتجت آخر الأخبار أو شرحًا معمّقًا.",
     s1: "اشرح لي الشبكات العصبية كأني طالب متوسط", s2: "وش الفرق بين الذكاء الاصطناعي وتعلم الآلة والتعلم العميق؟", s3: "وش أحدث نماذج الذكاء الاصطناعي اللي نزلت هذا الشهر؟", s4: "كيف يقلل RAG من الهلوسة؟",
@@ -266,13 +268,16 @@ async function sendQuestion(q, { compare = false } = {}) {
   if (research) Object.assign(r, { model: "fresh", engine: "cloud", why: "Research mode → Gemini + Google Search over official & scientific sources" });
   const col = addMsg("bot", `<span class="typing"><i></i><i></i><i></i></span>`);
   const bubble = col.querySelector(".bubble");
-  const ids = [...countries];
+  const named = mentionedCountries(q);
+  const ids = named.length ? named : [...countries]; // countries named in the question win
+  const related = policyHits(q, ids).filter(h => h.domain !== robot.domain);
   const recent = history.slice(-4).map(h => `${h.role}: ${h.text.slice(0, 300)}`).join("\n");
   const prompt = `Persona: ${robot.persona}
 Learner level: ${levelText()}. Reply in ${ql === "ar" ? "Arabic" : "English"} (the language the learner wrote in).
 Knowledge files (${robot.domain}) for: ${ids.join(", ")}
 ${knowledgeBlock(robot.domain, ids)}
-${passages.length ? "Learner's own files (retrieved on device). Answer from these first and mention the file name you used:\n" + passages.map(p => `[${p.file}] ${p.text}`).join("\n---\n") + "\n" : ""}${research ? "RESEARCH MODE: search the web and base your answer ONLY on (1) official government sources of the selected countries (e.g. .gov.sa, .gov, .gov.cn, .go.jp, .gov.ru, regulators and ministries) and (2) peer-reviewed research or recognised scientific sources (journals, arXiv, PubMed, IEEE, WHO). Name each source inline, include years, and say clearly when sources disagree or are missing.\n" : ""}${compare ? "Task: compare these countries side by side (use a short bullet list per country, then 2-3 key differences and similarities).\n" : ""}${recent ? "Recent conversation:\n" + recent + "\n" : ""}Learner: ${q}`;
+${related.length ? "Related knowledge files from other Bnan robots:\n" + related.map(h => `  - [${h.id}] ${h.p.name} (${h.p.year}, ${h.p.body}): ${h.p.note} Source: ${h.p.url}`).join("\n") + "\n" : ""}${passages.length ? "Learner's own files (retrieved on device). Answer from these first and mention the file name you used:\n" + passages.map(p => `[${p.file}] ${p.text}`).join("\n---\n") + "\n" : ""}${research ? "RESEARCH MODE: search the web and base your answer ONLY on (1) official government sources of the selected countries (e.g. .gov.sa, .gov, .gov.cn, .go.jp, .gov.ru, regulators and ministries) and (2) peer-reviewed research or recognised scientific sources (journals, arXiv, PubMed, IEEE, WHO). Name each source inline, include years, and say clearly when sources disagree or are missing.\n" : ""}${compare ? "Task: compare these countries side by side (use a short bullet list per country, then 2-3 key differences and similarities).\n" : ""}${recent ? "Recent conversation:\n" + recent + "\n" : ""}GROUNDING RULES (strict): For any fact about a specific country's law, regulation, regulator, standard, date or number, use ONLY the knowledge files above${passages.length ? ", the learner's files" : ""}${research ? " and the web search results" : ""}, and name the source in brackets after the claim, e.g. [PDPL 2021]. If these sources do not contain the answer, say clearly that it is not in your sources and give the official link instead of guessing. Never invent laws, article numbers, dates, penalties or statistics. General concepts may be explained from general knowledge.
+Learner: ${q}`;
   try {
     const res = await ask(r, prompt, txt => { bubble.innerHTML = md(txt); });
     bubble.innerHTML = md(res.text);
@@ -294,10 +299,37 @@ ${passages.length ? "Learner's own files (retrieved on device). Answer from thes
   renderStatus();
 }
 
+// ---------- grounded retrieval over the policy files (works with no AI engine at all) ----------
+const COUNTRY_HINTS = { SA: /سعود|المملكة|saudi|ksa/i, US: /أمريك|امريك|الولايات المتحدة|america|united states|\busa?\b/i,
+  CN: /الصين|صيني|china|chinese|prc/i, JP: /اليابان|ياباني|japan/i, RU: /روسيا|روسي|russia/i };
+const mentionedCountries = q => COUNTRIES.map(c => c.id).filter(id => COUNTRY_HINTS[id].test(q));
+// Arabic → English term bridge so Arabic questions can match the (English) policy cards.
+const AR_EN = [[/بيانات/, "data"], [/شخصي/, "personal"], [/خصوص/, "privacy"], [/حماي/, "protection"], [/ذكاء/, "ai"],
+  [/اصطناع/, "ai"], [/سيبران|أمن|امن/, "cybersecurity security"], [/سحاب/, "cloud"], [/دستور|أساسي|اساسي/, "constitution basic"],
+  [/مدني|معاملات|عقود|عقد/, "civil contracts transactions"], [/أحوال|احوال|زواج|طلاق|حضان|ميراث/, "personal status marriage divorce custody inheritance"],
+  [/أخلاق|اخلاق/, "ethics"], [/استراتيج/, "strategy"], [/كهرب/, "electrical grid"], [/جهد|فولت/, "voltage"], [/تردد|هرتز/, "hz"],
+  [/دواء|أدوية|ادوية|غذاء/, "drugs food"], [/صح|طب|مستشف/, "health medical"], [/أجهزة طبية|اجهزة طبية/, "devices"],
+  [/توليدي/, "generative"], [/محتوى/, "content"], [/بنية تحتية|حرج/, "critical infrastructure"], [/إنترنت|انترنت/, "internet"]];
+function policyHits(q, ids, k = 6) {
+  const qt = new Set([...q.toLowerCase().split(/[^\p{L}\p{N}]+/u), ...AR_EN.filter(([re]) => re.test(q)).flatMap(([, en]) => en.split(" "))].filter(w => w.length > 1));
+  const hits = [];
+  for (const [domain, byCountry] of Object.entries(POLICIES)) for (const id of ids) for (const p of byCountry[id] || []) {
+    const words = `${p.name} ${p.body} ${p.note}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    let score = 0; for (const w of qt) if (words.some(x => x === w || (w.length > 3 && x.startsWith(w)))) score++;
+    if (score) hits.push({ id, domain, p, score: score + (domain === robot.domain ? 0.5 : 0) });
+  }
+  const seen = new Set();
+  return hits.sort((a, b) => b.score - a.score).filter(h => !seen.has(h.p.name + h.id) && seen.add(h.p.name + h.id)).slice(0, k);
+}
+
 function fallbackFor(q, ids) {
-  const d = POLICIES[robot.domain] || {};
-  const cards = ids.map(id => { const c = COUNTRIES.find(x => x.id === id); return `**${c.flag} ${c[lang]}**\n` + (d[id] || []).map(p => `- **${p.name}** (${p.year}): ${p.note}`).join("\n"); }).join("\n\n");
-  return `${t("offlineFallback")}\n\n${cards}`;
+  let hits = policyHits(q, ids);
+  if (!hits.length) hits = ids.flatMap(id => (POLICIES[robot.domain]?.[id] || []).slice(0, 2).map(p => ({ id, p })));
+  const byC = ids.map(id => { const h = hits.filter(x => x.id === id), top = h[0]?.score || 0;
+    return [id, h.filter(x => !x.score || x.score >= top * 0.6)]; }).filter(([, h]) => h.length); // keep only the closest matches per country
+  const cards = byC.map(([id, h]) => { const c = COUNTRIES.find(x => x.id === id);
+    return `**${c.flag} ${c[lang]}**\n` + h.map(({ p }) => `- **${p.name}** (${p.year}, ${p.body}): ${p.note} — [${t("official")}](${p.url})`).join("\n"); }).join("\n\n");
+  return `${t("noEngine")}\n\n${cards}\n\n_${t("verify")}_`;
 }
 
 function toggle(key, label) {

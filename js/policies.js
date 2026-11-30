@@ -130,7 +130,7 @@ export function knowledgeBlock(domain, countryIds) {
   const d = POLICIES[domain] || {};
   return countryIds.map(id => {
     const c = COUNTRIES.find(x => x.id === id);
-    const cards = (d[id] || []).map(p => `  - ${p.name} (${p.year}, ${p.body}): ${p.note}`).join("\n");
+    const cards = (d[id] || []).map(p => `  - ${p.name} (${p.year}, ${p.body}): ${p.note} Source: ${p.url}`).join("\n");
     return `${c.en}:\n${cards}`;
   }).join("\n");
 }
