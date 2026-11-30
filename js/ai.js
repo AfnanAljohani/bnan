@@ -141,6 +141,7 @@ export async function initAI() {
   } catch (e) { console.warn("[Bnan] Remote Config unavailable, using defaults", e); }
 
   ai = getAI(app, { backend: new GoogleAIBackend() });
+  state.preferredModel = state.cloudModel;
   buildModels();
   state.ready = true;
   return state;
@@ -194,6 +195,8 @@ export function route(kind, text, { saver: dataSaver = false, deep = false, lang
 const BUSY_RE = /high demand|overloaded|unavailable|resource.?exhausted|timed? ?out|abort|\b(429|500|503|504)\b/i;
 const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"];
 async function withCloudFallback(fn) {
+  // Every request starts again from the preferred model, so one busy moment doesn't pin the app to a fallback.
+  if (state.preferredModel && state.cloudModel !== state.preferredModel) { state.cloudModel = state.preferredModel; buildModels(); }
   const tried = new Set([state.cloudModel]);
   for (;;) {
     try { return await fn(); }
