@@ -1,0 +1,10 @@
+{
+  "name": "Bnan · بنان — Learn AI from AI",
+  "short_name": "Bnan",
+  "description": "Hybrid on-device + cloud AI tutor built with Firebase AI Logic.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
