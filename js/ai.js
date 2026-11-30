@@ -10,7 +10,7 @@
 // Data-saver / offline / Remote Config "force_on_device" all pin requests to the device.
 // ─────────────────────────────────────────────────────────────
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 import { getRemoteConfig, fetchAndActivate, getValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-remote-config.js";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, InferenceSource } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 import { firebaseConfig, RECAPTCHA_SITE_KEY, APP_CHECK_DEBUG, DEFAULT_CLOUD_MODEL } from "./config.js";
@@ -126,7 +126,7 @@ export async function initAI() {
 
   // App Check is required by Firebase AI Logic. Debug tokens are accepted for judging.
   if (APP_CHECK_DEBUG) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
 
   // Remote Config: switch cloud model, force on-device mode, or broadcast a message — no redeploy.
   try {
