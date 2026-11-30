@@ -92,28 +92,29 @@ const QUIZ_SCHEMA = {
   required: ["questions"],
 };
 
+const REQ = { timeout: 30_000 }; // never leave a learner waiting on a stuck request; withCloudFallback() moves on
 function buildModels() {
   const cloud = (extra = {}) => ({ model: state.cloudModel, systemInstruction: SYSTEM_EN, ...extra });
   state.models = {
-    tutor:   getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE, onDeviceParams: onDeviceParams(), inCloudParams: cloud() }),
-    private: getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE,   onDeviceParams: onDeviceParams(), inCloudParams: cloud() }),
-    deep:    getGenerativeModel(ai, { mode: InferenceMode.PREFER_IN_CLOUD,  onDeviceParams: onDeviceParams(), inCloudParams: cloud() }),
-    fresh:   getGenerativeModel(ai, { mode: InferenceMode.ONLY_IN_CLOUD,    inCloudParams: cloud({ tools: [{ googleSearch: {} }] }) }),
+    tutor:   getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE, onDeviceParams: onDeviceParams(), inCloudParams: cloud() }, REQ),
+    private: getGenerativeModel(ai, { mode: InferenceMode.ONLY_ON_DEVICE,   onDeviceParams: onDeviceParams(), inCloudParams: cloud() }, REQ),
+    deep:    getGenerativeModel(ai, { mode: InferenceMode.PREFER_IN_CLOUD,  onDeviceParams: onDeviceParams(), inCloudParams: cloud() }, REQ),
+    fresh:   getGenerativeModel(ai, { mode: InferenceMode.ONLY_IN_CLOUD,    inCloudParams: cloud({ tools: [{ googleSearch: {} }] }) }, REQ),
     quiz:    getGenerativeModel(ai, {
       mode: InferenceMode.PREFER_ON_DEVICE,
       onDeviceParams: onDeviceParams({ promptOptions: { responseConstraint: QUIZ_SCHEMA } }),
       inCloudParams: cloud({ generationConfig: { responseMimeType: "application/json", responseJsonSchema: QUIZ_SCHEMA } }),
-    }),
+    }, REQ),
     quizCloud: getGenerativeModel(ai, {
       mode: InferenceMode.PREFER_IN_CLOUD,
       onDeviceParams: onDeviceParams({ promptOptions: { responseConstraint: QUIZ_SCHEMA } }),
       inCloudParams: cloud({ generationConfig: { responseMimeType: "application/json", responseJsonSchema: QUIZ_SCHEMA } }),
-    }),
+    }, REQ),
     quizPrivate: getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_ON_DEVICE,
       onDeviceParams: onDeviceParams({ promptOptions: { responseConstraint: QUIZ_SCHEMA } }),
       inCloudParams: cloud(),
-    }),
+    }, REQ),
   };
 }
 
@@ -190,8 +191,8 @@ export function route(kind, text, { saver: dataSaver = false, deep = false, lang
 
 /** Stream a response. Calls onChunk(text) and resolves to { text, source, grounding, ms }. */
 // If the cloud model is busy (high demand / 429 / 5xx), switch to the next no-cost Gemini model and retry.
-const BUSY_RE = /high demand|overloaded|unavailable|resource.?exhausted|\b(429|500|503)\b/i;
-const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"];
+const BUSY_RE = /high demand|overloaded|unavailable|resource.?exhausted|timed? ?out|abort|\b(429|500|503|504)\b/i;
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"];
 async function withCloudFallback(fn) {
   const tried = new Set([state.cloudModel]);
   for (;;) {
