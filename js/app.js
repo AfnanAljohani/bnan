@@ -125,6 +125,8 @@ const qLang = s => /[\u0600-\u06FF]/.test(s) ? "ar" : (/[A-Za-z]/.test(s) ? "en"
 
 function badge(source, why, ms) {
   const dev = source === InferenceSource.ON_DEVICE;
+  // Routed to the device but answered in the cloud: say why instead of showing the device reason.
+  if (!dev && why && /device/i.test(why) && !/cloud/i.test(why)) why = "Gemini Nano isn't downloaded here yet → PREFER_ON_DEVICE fell back to cloud Gemini";
   return el("div", { class: "meta" },
     el("span", { class: `chip ${dev ? "dev" : "cloud"}` }, dev ? "⚡ " + t("device") : "☁️ " + t("cloud")),
     ms != null ? el("span", { class: "ms" }, `${(ms / 1000).toFixed(1)}s`) : null,
