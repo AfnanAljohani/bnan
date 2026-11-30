@@ -117,6 +117,8 @@ function md(src) {
 }
 const levelText = () => ({ beginner: "a complete beginner (no jargon)", intermediate: "an intermediate learner who knows the basics", advanced: "an advanced learner (precise terms, math welcome)" })[prefs.level];
 const langText = () => lang === "ar" ? "Arabic" : "English";
+// Answer in the language the learner actually typed (Arabic or English), whatever the UI language is.
+const qLang = s => /[\u0600-\u06FF]/.test(s) ? "ar" : (/[A-Za-z]/.test(s) ? "en" : lang);
 
 function badge(source, why, ms) {
   const dev = source === InferenceSource.ON_DEVICE;
@@ -253,11 +255,12 @@ function libraryPanel() {
 async function sendQuestion(q, { compare = false } = {}) {
   q = q.trim(); if (!q) return;
   const userCol = addMsg("user", esc(q));
+  const ql = qLang(q);
   const passages = await search(robot.id, q).catch(() => []);
   // Answers built from the learner's own files are private → generated on device only.
   const r = passages.length
     ? { model: "private", engine: "device", why: "Answer grounded in your saved files → local RAG, 100% on device" }
-    : route("tutor", q, { ...prefs, lang, sensitive: robot.sensitive });
+    : route("tutor", q, { ...prefs, lang: ql, sensitive: robot.sensitive });
   // Research mode: like a research assistant, ground answers in official government sources and peer-reviewed papers.
   const research = prefs.research && navigator.onLine && !prefs.saver && !passages.length && r.model !== "private"; // never for private/personal or file-based questions
   if (research) Object.assign(r, { model: "fresh", engine: "cloud", why: "Research mode → Gemini + Google Search over official & scientific sources" });
@@ -266,7 +269,7 @@ async function sendQuestion(q, { compare = false } = {}) {
   const ids = [...countries];
   const recent = history.slice(-4).map(h => `${h.role}: ${h.text.slice(0, 300)}`).join("\n");
   const prompt = `Persona: ${robot.persona}
-Learner level: ${levelText()}. Reply in ${langText()}.
+Learner level: ${levelText()}. Reply in ${ql === "ar" ? "Arabic" : "English"} (the language the learner wrote in).
 Knowledge files (${robot.domain}) for: ${ids.join(", ")}
 ${knowledgeBlock(robot.domain, ids)}
 ${passages.length ? "Learner's own files (retrieved on device). Answer from these first and mention the file name you used:\n" + passages.map(p => `[${p.file}] ${p.text}`).join("\n---\n") + "\n" : ""}${research ? "RESEARCH MODE: search the web and base your answer ONLY on (1) official government sources of the selected countries (e.g. .gov.sa, .gov, .gov.cn, .go.jp, .gov.ru, regulators and ministries) and (2) peer-reviewed research or recognised scientific sources (journals, arXiv, PubMed, IEEE, WHO). Name each source inline, include years, and say clearly when sources disagree or are missing.\n" : ""}${compare ? "Task: compare these countries side by side (use a short bullet list per country, then 2-3 key differences and similarities).\n" : ""}${recent ? "Recent conversation:\n" + recent + "\n" : ""}Learner: ${q}`;
