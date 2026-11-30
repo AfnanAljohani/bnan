@@ -105,7 +105,8 @@ function md(src) {
   for (let line of lines) {
     if (line.trim().startsWith("```")) { out += inCode ? "</code></pre>" : "<pre><code>"; inCode = !inCode; continue; }
     if (inCode) { out += line + "\n"; continue; }
-    line = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+    line = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>'); // safe links (text already escaped)
     const li = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)/);
     if (li) { if (!inList) { out += "<ul>"; inList = true; } out += `<li>${li[1]}</li>`; continue; }
     if (inList) { out += "</ul>"; inList = false; }
@@ -310,8 +311,11 @@ const AR_EN = [[/بيانات/, "data"], [/شخصي/, "personal"], [/خصوص/, 
   [/أخلاق|اخلاق/, "ethics"], [/استراتيج/, "strategy"], [/كهرب/, "electrical grid"], [/جهد|فولت/, "voltage"], [/تردد|هرتز/, "hz"],
   [/دواء|أدوية|ادوية|غذاء/, "drugs food"], [/صح|طب|مستشف/, "health medical"], [/أجهزة طبية|اجهزة طبية/, "devices"],
   [/توليدي/, "generative"], [/محتوى/, "content"], [/بنية تحتية|حرج/, "critical infrastructure"], [/إنترنت|انترنت/, "internet"]];
+const STOP_Q = new Set("how what why when where which who does do did is are was the a an of to in on for and or between differ difference different compare law laws rules regulation regulations about tell me explain".split(" "));
 function policyHits(q, ids, k = 6) {
-  const qt = new Set([...q.toLowerCase().split(/[^\p{L}\p{N}]+/u), ...AR_EN.filter(([re]) => re.test(q)).flatMap(([, en]) => en.split(" "))].filter(w => w.length > 1));
+  const isCountry = w => Object.values(COUNTRY_HINTS).some(re => re.test(w)) || ["arabia", "states", "united", "kingdom"].includes(w);
+  const qt = new Set([...q.toLowerCase().split(/[^\p{L}\p{N}]+/u), ...AR_EN.filter(([re]) => re.test(q)).flatMap(([, en]) => en.split(" "))]
+    .filter(w => w.length > 1 && !STOP_Q.has(w) && !isCountry(w)));
   const hits = [];
   for (const [domain, byCountry] of Object.entries(POLICIES)) for (const id of ids) for (const p of byCountry[id] || []) {
     const words = `${p.name} ${p.body} ${p.note}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
@@ -329,7 +333,7 @@ function fallbackFor(q, ids) {
     return [id, h.filter(x => !x.score || x.score >= top * 0.6)]; }).filter(([, h]) => h.length); // keep only the closest matches per country
   const cards = byC.map(([id, h]) => { const c = COUNTRIES.find(x => x.id === id);
     return `**${c.flag} ${c[lang]}**\n` + h.map(({ p }) => `- **${p.name}** (${p.year}, ${p.body}): ${p.note} — [${t("official")}](${p.url})`).join("\n"); }).join("\n\n");
-  return `${t("noEngine")}\n\n${cards}\n\n_${t("verify")}_`;
+  return `${t("noEngine")}\n\n${cards}\n\n*${t("verify")}*`;
 }
 
 function toggle(key, label) {
